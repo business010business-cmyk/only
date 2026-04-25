@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>onlynews — your personalized AI news feed</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0e0e0f;
+      color: #f0efe8;
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    /* ── App shell ── */
+    .app {
+      background: #0e0e0f;
+      border: 0.5px solid rgba(255,255,255,0.08);
+      border-radius: 20px;
+      overflow: hidden;
+      width: 100%;
+      max-width: 860px;
+      min-height: 680px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Screens ── */
+    .screen { display: none; flex-direction: column; flex: 1; }
+    .screen.active { display: flex; }
+
+    /* ── Reusable atoms ── */
+    .logo { font-family: 'DM Serif Display', serif; font-size: 20px; color: #f0efe8; }
+    .logo em { font-style: italic; color: #5DCAA5; }
+
+    .btn-green {
+      padding: 11px 28px; border-radius: 22px; background: #1D9E75;
+      color: #04342C; font-size: 14px; font-weight: 500; border: none;
+      cursor: pointer; font-family: 'DM Sans', sans-serif; transition: background 0.15s;
+    }
+    .btn-green:hover { background: #5DCAA5; }
+    .btn-green:disabled { background: #1a3d2f; color: #2a6652; cursor: default; }
+
+    .btn-ghost {
+      padding: 10px 22px; border-radius: 22px; background: transparent;
+      color: #888780; font-size: 13px; border: 0.5px solid rgba(255,255,255,0.12);
+      cursor: pointer; font-family: 'DM Sans', sans-serif; transition: all 0.15s;
+    }
+    .btn-ghost:hover { color: #f0efe8; border-color: rgba(255,255,255,0.25); }
+
+    .back-lnk { font-size: 13px; color: #5F5E5A; cursor: pointer; }
+    .back-lnk:hover { color: #f0efe8; }
+
+    .pulse {
+      width: 6px; height: 6px; border-radius: 50%; background: #1D9E75;
+      animation: pulse 2s infinite; display: inline-block;
+    }
+    @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.3;} }
+
+    /* ── Progress bar ── */
+    .pbar { height: 3px; background: #1a1a1b; width: 100%; }
+    .pfill { height: 100%; background: #1D9E75; transition: width 0.4s; }
+
+    /* ── Onboarding layout ── */
+    .inner { flex: 1; padding: 28px 36px; display: flex; flex-direction: column; }
+    .step-lbl { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.8px; color: #5F5E5A; margin-bottom: 10px; }
+    .ob-h1 { font-family: 'DM Serif Display', serif; font-size: 26px; line-height: 1.3; color: #f0efe8; margin-bottom: 8px; }
+    .ob-sub { font-size: 14px; color: #888780; line-height: 1.6; margin-bottom: 26px; }
+    .btn-row { display: flex; justify-content: space-between; align-items: center; padding: 18px 36px; border-top: 0.5px solid rgba(255,255,255,0.06); }
+
+    /* ── Chips ── */
+    .chip-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+    .chip {
+      padding: 8px 15px; border-radius: 20px; font-size: 13px;
+      border: 0.5px solid rgba(255,255,255,0.12); color: #B4B2A9;
+      cursor: pointer; transition: all 0.15s; user-select: none;
+    }
+    .chip:hover { border-color: rgba(255,255,255,0.25); color: #f0efe8; }
+    .chip.sel { background: rgba(29,158,117,0.15); border-color: #1D9E75; color: #5DCAA5; }
+
+    /* ── Vibe grid (onboarding step 2) ── */
+    .vgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 24px; }
+    .vc { padding: 13px 15px; border-radius: 12px; border: 0.5px solid rgba(255,255,255,0.1); cursor: pointer; transition: all 0.15s; }
+    .vc:hover { border-color: rgba(255,255,255,0.2); }
+    .vc.sel { border-color: #1D9E75; background: rgba(29,158,117,0.08); }
+    .vc .vt { font-size: 14px; font-weight: 500; color: #f0efe8; margin-bottom: 3px; }
+    .vc .vd { font-size: 12px; color: #5F5E5A; line-height: 1.5; }
+    .vc.sel .vt { color: #5DCAA5; }
+
+    /* ── Depth options (onboarding step 3) ── */
+    .drow { display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px; }
+    .dopt { display: flex; align-items: center; gap: 12px; padding: 13px 15px; border-radius: 12px; border: 0.5px solid rgba(255,255,255,0.1); cursor: pointer; transition: all 0.15s; }
+    .dopt:hover { border-color: rgba(255,255,255,0.2); }
+    .dopt.sel { border-color: #1D9E75; background: rgba(29,158,117,0.08); }
+    .dopt.sel .dt1 { color: #5DCAA5; }
+    .dic { width: 34px; height: 34px; border-radius: 8px; background: #1a1a1b; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .dt1 { font-size: 14px; font-weight: 500; color: #f0efe8; margin-bottom: 2px; }
+    .dt2 { font-size: 12px; color: #5F5E5A; }
+
+    /* ── Onboarding step 4 (summary) ── */
+    .ai-tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 20px; background: rgba(29,158,117,0.1); border: 0.5px solid rgba(29,158,117,0.2); font-size: 11px; color: #5DCAA5; margin-bottom: 20px; }
+    .srow { display: flex; flex-direction: column; gap: 7px; margin-bottom: 18px; }
+    .si { display: flex; align-items: flex-start; gap: 10px; padding: 11px 13px; border-radius: 10px; background: #141414; border: 0.5px solid rgba(255,255,255,0.06); }
+    .sdot { width: 7px; height: 7px; border-radius: 50%; background: #1D9E75; margin-top: 4px; flex-shrink: 0; }
+    .slbl { font-size: 11px; color: #5F5E5A; margin-bottom: 2px; }
+    .sval { font-size: 13px; color: #f0efe8; line-height: 1.5; }
+    .mf { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+    .ma { padding: 11px 13px; border-radius: 10px; background: #141414; border: 0.5px solid rgba(255,255,255,0.06); }
+    .mm { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+    .msrc { font-size: 10px; font-weight: 500; color: #5DCAA5; text-transform: uppercase; letter-spacing: 0.4px; }
+    .mdot2 { width: 2px; height: 2px; border-radius: 50%; background: #444; }
+    .mtp { font-size: 10px; color: #5F5E5A; }
+    .mh { font-size: 13px; color: #f0efe8; line-height: 1.4; font-family: 'DM Serif Display', serif; }
+    .editlnk { font-size: 12px; color: #5DCAA5; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+
+    /* ── Top bar (feed & settings) ── */
+    .topbar { display: flex; align-items: center; justify-content: space-between; padding: 14px 24px; border-bottom: 0.5px solid rgba(255,255,255,0.07); }
+    .topbar-r { display: flex; align-items: center; gap: 10px; }
+    .avatar { width: 30px; height: 30px; border-radius: 50%; background: #1D9E75; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 500; color: #04342C; cursor: pointer; }
+    .settings-ico { width: 28px; height: 28px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 0.5px solid rgba(255,255,255,0.1); }
+    .settings-ico:hover { background: rgba(255,255,255,0.05); }
+
+    /* ── Topic tab row ── */
+    .tab-row { display: flex; gap: 5px; padding: 9px 24px; border-bottom: 0.5px solid rgba(255,255,255,0.07); overflow-x: auto; scrollbar-width: none; }
+    .tab-row::-webkit-scrollbar { display: none; }
+    .tab { padding: 5px 13px; border-radius: 20px; font-size: 12px; border: 0.5px solid transparent; color: #888780; cursor: pointer; white-space: nowrap; transition: all 0.15s; }
+    .tab.active { background: rgba(29,158,117,0.15); border-color: #1D9E75; color: #5DCAA5; }
+    .tab:not(.active):hover { color: #f0efe8; border-color: rgba(255,255,255,0.15); }
+
+    /* ── Feed layout ── */
+    .feed-body { display: flex; flex: 1; overflow: hidden; }
+    .feed { flex: 1; padding: 0 24px; overflow-y: auto; }
+    .fhdr { display: flex; align-items: center; justify-content: space-between; padding: 14px 0 10px; }
+    .fhl { display: flex; align-items: center; gap: 7px; }
+    .fhlbl { font-size: 12px; color: #5DCAA5; }
+    .rfbtn { font-size: 12px; color: #5F5E5A; cursor: pointer; padding: 4px 12px; border-radius: 8px; border: 0.5px solid rgba(255,255,255,0.1); background: transparent; font-family: 'DM Sans', sans-serif; transition: all 0.15s; }
+    .rfbtn:hover { color: #f0efe8; border-color: rgba(255,255,255,0.2); }
+    .rfbtn:disabled { opacity: 0.4; cursor: default; }
+
+    /* ── Article cards ── */
+    .ac { padding: 16px 0; border-bottom: 0.5px solid rgba(255,255,255,0.05); cursor: pointer; transition: padding-left 0.15s; }
+    .ac:hover { padding-left: 4px; }
+    .ac:last-child { border-bottom: none; }
+    .acm { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+    .atp { font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px; color: #5DCAA5; }
+    .adot { width: 2px; height: 2px; border-radius: 50%; background: #444; }
+    .atm { font-size: 11px; color: #5F5E5A; }
+    .avibe { font-size: 10px; padding: 2px 7px; border-radius: 8px; }
+    .vpos { background: rgba(99,153,34,0.12); color: #97C459; border: 0.5px solid rgba(99,153,34,0.2); }
+    .vneu { background: rgba(136,135,128,0.12); color: #888780; border: 0.5px solid rgba(136,135,128,0.2); }
+    .ahl { font-family: 'DM Serif Display', serif; font-size: 15px; line-height: 1.4; color: #f0efe8; margin-bottom: 5px; }
+    .ahl.lead { font-size: 20px; }
+    .asm { font-size: 13px; color: #888780; line-height: 1.6; margin-bottom: 6px; }
+    .asm.hi { display: none; }
+    .aexp { font-size: 11px; color: #5DCAA5; cursor: pointer; border: none; background: transparent; font-family: 'DM Sans', sans-serif; padding: 0; }
+    .aexp:hover { text-decoration: underline; }
+
+    /* ── Sidebar ── */
+    .sidebar { width: 200px; border-left: 0.5px solid rgba(255,255,255,0.07); padding: 16px; display: flex; flex-direction: column; gap: 18px; overflow-y: auto; }
+    .sl { font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.7px; color: #5F5E5A; margin-bottom: 8px; }
+    .trow { display: flex; align-items: center; justify-content: space-between; padding: 5px 7px; border-radius: 8px; cursor: pointer; margin-bottom: 2px; }
+    .trow:hover { background: rgba(255,255,255,0.04); }
+    .trn { font-size: 13px; color: #D3D1C7; }
+    .tgl { width: 26px; height: 15px; border-radius: 8px; background: #1D9E75; position: relative; flex-shrink: 0; transition: background 0.2s; }
+    .tgl::after { content: ''; position: absolute; width: 11px; height: 11px; border-radius: 50%; background: white; top: 2px; right: 2px; transition: all 0.2s; }
+    .tgl.off { background: #2C2C2A; }
+    .tgl.off::after { right: auto; left: 2px; }
+    .vo { padding: 5px 9px; border-radius: 8px; font-size: 12px; color: #888780; cursor: pointer; border: 0.5px solid transparent; transition: all 0.15s; }
+    .vo.sel { background: rgba(29,158,117,0.1); border-color: rgba(29,158,117,0.3); color: #5DCAA5; }
+    .vo:hover:not(.sel) { color: #f0efe8; }
+    .gbtn { width: 100%; padding: 9px; border-radius: 10px; background: #1D9E75; color: #04342C; font-size: 13px; font-weight: 500; border: none; cursor: pointer; font-family: 'DM Sans', sans-serif; transition: background 0.15s; }
+    .gbtn:hover { background: #5DCAA5; }
+    .gbtn:disabled { background: #1a3d2f; color: #2a6652; cursor: default; }
+
+    /* ── Skeleton loading ── */
+    .skel { border-radius: 4px; background: #1a1a1b; animation: shim 1.4s infinite; }
+    @keyframes shim { 0%,100%{opacity:0.45;} 50%{opacity:0.9;} }
+
+    /* ── Empty state ── */
+    .es { padding: 48px 0; text-align: center; }
+    .es-t { font-size: 15px; color: #f0efe8; margin-bottom: 6px; }
+    .es-s { font-size: 13px; color: #5F5E5A; }
+
+    /* ── Settings page ── */
+    .settings-page { flex: 1; padding: 24px 32px; overflow-y: auto; }
+    .sett-h { font-family: 'DM Serif Display', serif; font-size: 24px; color: #f0efe8; margin-bottom: 24px; }
+    .sett-sec { margin-bottom: 28px; }
+    .sett-title { font-size: 13px; font-weight: 500; color: #f0efe8; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 0.5px solid rgba(255,255,255,0.07); }
+    .sett-chip-grid { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 8px; }
+    .sett-vrow { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 8px; }
+    .sett-pill { padding: 7px 14px; border-radius: 20px; font-size: 12px; border: 0.5px solid rgba(255,255,255,0.12); color: #B4B2A9; cursor: pointer; transition: all 0.15s; }
+    .sett-pill:hover { color: #f0efe8; border-color: rgba(255,255,255,0.25); }
+    .sett-pill.sel { background: rgba(29,158,117,0.15); border-color: #1D9E75; color: #5DCAA5; }
+    .danger-btn { padding: 9px 20px; border-radius: 20px; background: transparent; border: 0.5px solid rgba(226,75,74,0.4); color: #F09595; font-size: 13px; cursor: pointer; font-family: 'DM Sans', sans-serif; transition: all 0.15s; }
+    .danger-btn:hover { background: rgba(226,75,74,0.08); }
+  </style>
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- ═══════════════════════════════════════
+       WELCOME SCREEN
+  ═══════════════════════════════════════ -->
+  <div class="screen active" id="sc-welcome">
+    <div class="inner" style="justify-content:center;align-items:center;text-align:center;">
+      <div class="logo" style="font-size:36px;margin-bottom:16px;">only<em>news</em></div>
+      <p style="font-size:15px;color:#888780;max-width:300px;line-height:1.7;margin-bottom:36px;">
+        News that's actually yours. No noise. Just the topics you care about, curated by AI.
+      </p>
+      <div style="display:flex;flex-direction:column;gap:10px;width:220px;">
+        <button class="btn-green" onclick="go('sc-onboard-1')">Get started</button>
+        <button class="btn-ghost" onclick="skipToFeed()" style="font-size:12px;">I already have an account</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       ONBOARDING — STEP 1: TOPICS
+  ═══════════════════════════════════════ -->
+  <div class="screen" id="sc-onboard-1">
+    <div class="pbar"><div class="pfill" style="width:25%"></div></div>
+    <div class="inner">
+      <div class="logo" style="margin-bottom:24px;">only<em>news</em></div>
+      <div class="step-lbl">Step 1 of 4 — your interests</div>
+      <div class="ob-h1">What do you actually want to read about?</div>
+      <div class="ob-sub">Pick as many as you like. Your feed only covers these topics — nothing else.</div>
+      <div class="chip-grid" id="ob-topics">
+        <div class="chip" data-v="Tech">Tech</div>
+        <div class="chip" data-v="Space">Space</div>
+        <div class="chip" data-v="Finance">Finance</div>
+        <div class="chip" data-v="Sports">Sports</div>
+        <div class="chip" data-v="Science">Science</div>
+        <div class="chip" data-v="Health">Health</div>
+        <div class="chip" data-v="Politics">Politics</div>
+        <div class="chip" data-v="Entertainment">Entertainment</div>
+        <div class="chip" data-v="Environment">Environment</div>
+        <div class="chip" data-v="Local news">Local news</div>
+        <div class="chip" data-v="Business">Business</div>
+        <div class="chip" data-v="Gaming">Gaming</div>
+        <div class="chip" data-v="Food">Food</div>
+        <div class="chip" data-v="Travel">Travel</div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <span class="back-lnk" onclick="go('sc-welcome')">Back</span>
+      <button class="btn-green" id="ob-n1">Continue</button>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       ONBOARDING — STEP 2: VIBE
+  ═══════════════════════════════════════ -->
+  <div class="screen" id="sc-onboard-2">
+    <div class="pbar"><div class="pfill" style="width:50%"></div></div>
+    <div class="inner">
+      <div class="logo" style="margin-bottom:24px;">only<em>news</em></div>
+      <div class="step-lbl">Step 2 of 4 — feed vibe</div>
+      <div class="ob-h1">What kind of news feels right?</div>
+      <div class="ob-sub">The AI uses this to filter what it shows you. Change it any time in settings.</div>
+      <div class="vgrid" id="ob-vibes">
+        <div class="vc" data-v="Good news only">
+          <div class="vt">Good news only</div>
+          <div class="vd">Uplifting, positive, solutions-focused stories. No doom and gloom.</div>
+        </div>
+        <div class="vc" data-v="Balanced">
+          <div class="vt">Balanced</div>
+          <div class="vd">A healthy mix of important stories without the extremes.</div>
+        </div>
+        <div class="vc" data-v="Just the facts">
+          <div class="vt">Just the facts</div>
+          <div class="vd">Straight reporting, no opinion or editorial spin.</div>
+        </div>
+        <div class="vc" data-v="All news">
+          <div class="vt">All news</div>
+          <div class="vd">Every significant story in your topics, unfiltered.</div>
+        </div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <span class="back-lnk" onclick="go('sc-onboard-1')">Back</span>
+      <button class="btn-green" id="ob-n2" disabled>Continue</button>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       ONBOARDING — STEP 3: DEPTH
+  ═══════════════════════════════════════ -->
+  <div class="screen" id="sc-onboard-3">
+    <div class="pbar"><div class="pfill" style="width:75%"></div></div>
+    <div class="inner">
+      <div class="logo" style="margin-bottom:24px;">only<em>news</em></div>
+      <div class="step-lbl">Step 3 of 4 — reading depth</div>
+      <div class="ob-h1">How much do you want to read?</div>
+      <div class="ob-sub">Pick the format that fits your day. Switch it any time.</div>
+      <div class="drow" id="ob-depths">
+        <div class="dopt" data-v="Headlines">
+          <div class="dic">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <rect x="1" y="3" width="14" height="2" rx="1" fill="#5DCAA5"/>
+              <rect x="1" y="7" width="9" height="1.5" rx="0.75" fill="#444"/>
+              <rect x="1" y="10" width="11" height="1.5" rx="0.75" fill="#444"/>
+            </svg>
+          </div>
+          <div>
+            <div class="dt1">Headlines only</div>
+            <div class="dt2">Fast scan — one sentence per story. Great for busy mornings.</div>
+          </div>
+        </div>
+        <div class="dopt" data-v="Summaries">
+          <div class="dic">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <rect x="1" y="1" width="14" height="2" rx="1" fill="#5DCAA5"/>
+              <rect x="1" y="5" width="14" height="1.5" rx="0.75" fill="#444"/>
+              <rect x="1" y="8" width="12" height="1.5" rx="0.75" fill="#444"/>
+              <rect x="1" y="11" width="14" height="1.5" rx="0.75" fill="#444"/>
+            </svg>
+          </div>
+          <div>
+            <div class="dt1">Short summaries</div>
+            <div class="dt2">3–4 sentences per story. Full picture, less scrolling.</div>
+          </div>
+        </div>
+        <div class="dopt" data-v="Deep dives">
+          <div class="dic">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <rect x="1" y="1" width="14" height="1.5" rx="0.75" fill="#5DCAA5"/>
+              <rect x="1" y="4" width="14" height="1.5" rx="0.75" fill="#444"/>
+              <rect x="1" y="7" width="14" height="1.5" rx="0.75" fill="#444"/>
+              <rect x="1" y="10" width="14" height="1.5" rx="0.75" fill="#444"/>
+              <rect x="1" y="13" width="9" height="1.5" rx="0.75" fill="#444"/>
+            </svg>
+          </div>
+          <div>
+            <div class="dt1">Deep dives</div>
+            <div class="dt2">Full AI-written breakdowns with context and analysis.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <span class="back-lnk" onclick="go('sc-onboard-2')">Back</span>
+      <button class="btn-green" id="ob-n3" disabled>Build my feed</button>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       ONBOARDING — STEP 4: PREVIEW / CONFIRM
+  ═══════════════════════════════════════ -->
+  <div class="screen" id="sc-onboard-4">
+    <div class="pbar"><div class="pfill" style="width:100%"></div></div>
+    <div class="inner">
+      <div class="logo" style="margin-bottom:20px;">only<em>news</em></div>
+      <div class="ai-tag"><span class="pulse"></span> AI has built your feed</div>
+      <div class="ob-h1" style="font-size:22px;">Here's what your feed looks like</div>
+      <div class="ob-sub" style="margin-bottom:16px;">Based on your choices — edit any of this in settings at any time.</div>
+      <div class="srow" id="ob-summary"></div>
+      <div style="font-size:12px;color:#5F5E5A;margin-bottom:10px;">Sample stories AI will surface:</div>
+      <div class="mf" id="ob-preview"></div>
+      <span class="editlnk" onclick="go('sc-onboard-1')">Edit my preferences</span>
+    </div>
+    <div class="btn-row">
+      <span class="back-lnk" onclick="go('sc-onboard-3')">Back</span>
+      <button class="btn-green" onclick="launchFeed()">Open my feed →</button>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       MAIN FEED SCREEN
+  ═══════════════════════════════════════ -->
+  <div class="screen" id="sc-feed">
+    <div class="topbar">
+      <div class="logo">only<em>news</em></div>
+      <div class="topbar-r">
+        <span style="font-size:12px;color:#5F5E5A;" id="feed-date"></span>
+        <div class="settings-ico" id="settings-ico" title="Settings">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+            <circle cx="7" cy="7" r="2" stroke="#888780" stroke-width="1.2"/>
+            <path d="M7 1v1.5M7 11.5V13M1 7h1.5M11.5 7H13M2.93 2.93l1.06 1.06M10.01 10.01l1.06 1.06M2.93 11.07l1.06-1.06M10.01 3.99l1.06-1.06" stroke="#888780" stroke-width="1.2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="avatar" id="feed-avatar">JD</div>
+      </div>
+    </div>
+    <div class="tab-row" id="feed-tabs"></div>
+    <div class="feed-body">
+      <div class="feed">
+        <div class="fhdr">
+          <div class="fhl"><span class="pulse"></span><span class="fhlbl" id="feed-status">AI ready</span></div>
+          <button class="rfbtn" id="rfbtn" onclick="generateFeed()">Generate feed</button>
+        </div>
+        <div id="feed-content">
+          <div class="es">
+            <div class="es-t">Your personalized feed</div>
+            <div class="es-s">Hit "Generate feed" and the AI will write stories just for you.</div>
+          </div>
+        </div>
+      </div>
+      <div class="sidebar">
+        <div>
+          <div class="sl">My topics</div>
+          <div id="feed-topics"></div>
+        </div>
+        <div>
+          <div class="sl">Vibe</div>
+          <div style="display:flex;flex-direction:column;gap:4px;" id="feed-vibes"></div>
+        </div>
+        <button class="gbtn" id="gbtn" onclick="generateFeed()">Refresh feed</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════
+       SETTINGS SCREEN
+  ═══════════════════════════════════════ -->
+  <div class="screen" id="sc-settings">
+    <div class="topbar">
+      <div class="logo">only<em>news</em></div>
+      <div class="topbar-r">
+        <button class="btn-ghost" style="font-size:12px;padding:6px 14px;" onclick="go('sc-feed')">Back to feed</button>
+      </div>
+    </div>
+    <div class="settings-page">
+      <div class="sett-h">Feed settings</div>
+
+      <div class="sett-sec">
+        <div class="sett-title">Topics — toggle what appears in your feed</div>
+        <div class="sett-chip-grid" id="sett-topics"></div>
+      </div>
+
+      <div class="sett-sec">
+        <div class="sett-title">Feed vibe</div>
+        <div class="sett-vrow" id="sett-vibes"></div>
+      </div>
+
+      <div class="sett-sec">
+        <div class="sett-title">Reading depth</div>
+        <div class="sett-vrow" id="sett-depth"></div>
+      </div>
+
+      <div class="sett-sec">
+        <div class="sett-title">Account</div>
+        <p style="font-size:13px;color:#5F5E5A;margin-bottom:12px;line-height:1.6;">
+          Reset your feed to go back through the full onboarding and start fresh.
+        </p>
+        <button class="danger-btn" onclick="resetApp()">Reset feed &amp; start over</button>
+      </div>
+
+      <div style="margin-top:8px;">
+        <button class="btn-green" onclick="saveSettings()">Save changes</button>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /.app -->
+
+<script>
+  /* ────────────────────────────────────────────
+     STATE
+  ──────────────────────────────────────────── */
+  var prefs = {
+    topics: [],
+    vibe: '',
+    depth: '',
+    loading: false
+  };
+
+  var ALL_TOPICS  = ['Tech','Space','Finance','Sports','Science','Health','Politics','Entertainment','Environment','Local news','Business','Gaming','Food','Travel'];
+  var ALL_VIBES   = ['Good news only','Balanced','Just the facts','All news'];
+  var ALL_DEPTHS  = ['Headlines','Summaries','Deep dives'];
+
+  /* ────────────────────────────────────────────
+     NAVIGATION
+  ──────────────────────────────────────────── */
+  function go(id) {
+    document.querySelectorAll('.screen').forEach(function(s) { s.classList.remove('active'); });
+    document.getElementById(id).classList.add('active');
+  }
+
+  function skipToFeed() {
+    // Demo shortcut: preload some topics so the feed isn't empty
+    prefs.topics = ['Tech', 'Space', 'Health'];
+    prefs.vibe   = 'Balanced';
+    prefs.depth  = 'Summaries';
+    launchFeed();
+  }
+
+  /* ────────────────────────────────────────────
+     ONBOARDING — STEP 1: TOPICS
+  ──────────────────────────────────────────── */
+  document.querySelectorAll('#ob-topics .chip').forEach(function(c) {
+    c.addEventListener('click', function() {
+      this.classList.toggle('sel');
+      var v = this.dataset.v;
+      var i = prefs.topics.indexOf(v);
+      if (i > -1) prefs.topics.splice(i, 1); else prefs.topics.push(v);
+    });
+  });
+
+  document.getElementById('ob-n1').addEventListener('click', function() {
+    if (prefs.topics.length === 0) {
+      alert('Please pick at least one topic.');
+      return;
+    }
+    go('sc-onboard-2');
+  });
+
+  /* ────────────────────────────────────────────
+     ONBOARDING — STEP 2: VIBE
+  ──────────────────────────────────────────── */
+  document.querySelectorAll('#ob-vibes .vc').forEach(function(c) {
+    c.addEventListener('click', function() {
+      document.querySelectorAll('#ob-vibes .vc').forEach(function(x) { x.classList.remove('sel'); });
+      this.classList.add('sel');
+      prefs.vibe = this.dataset.v;
+      document.getElementById('ob-n2').disabled = false;
+    });
+  });
+
+  document.getElementById('ob-n2').addEventListener('click', function() { go('sc-onboard-3'); });
+
+  /* ────────────────────────────────────────────
+     ONBOARDING — STEP 3: DEPTH
+  ──────────────────────────────────────────── */
+  document.querySelectorAll('#ob-depths .dopt').forEach(function(c) {
+    c.addEventListener('click', function() {
+      document.querySelectorAll('#ob-depths .dopt').forEach(function(x) { x.classList.remove('sel'); });
+      this.classList.add('sel');
+      prefs.depth = this.dataset.v;
+      document.getElementById('ob-n3').disabled = false;
+    });
+  });
+
+  document.getElementById('ob-n3').addEventListener('click', function() {
+    buildOnboardSummary();
+    go('sc-onboard-4');
+  });
+
+  /* ────────────────────────────────────────────
+     ONBOARDING — STEP 4: PREVIEW
+  ──────────────────────────────────────────── */
+  var SAMPLE_STORIES = {
+    Tech:          ['New chip architecture cuts AI inference costs by 60%', 'Open-source model beats proprietary rivals on key benchmarks'],
+    Space:         ['James Webb captures galaxy formed 280M years after the Big Bang', 'Mars soil study reveals unexpected organic compounds'],
+    Finance:       ['Global EV adoption hits 30% of new car sales for the first time', 'Small business lending reaches post-pandemic high'],
+    Sports:        ['Marathon record shattered — redefining human endurance limits', 'Underdog run continues deep into the playoffs'],
+    Science:       ['mRNA breakthrough opens door to chronic disease treatment', 'Deep-sea expedition discovers unknown hydrothermal ecosystem'],
+    Health:        ['10-minute daily walks linked to long-term cognitive gains', 'FDA approves novel approach to treatment-resistant depression'],
+    Politics:      ['Bipartisan infrastructure bill clears committee vote', 'City expands early voting access ahead of local elections'],
+    Entertainment: ['Independent film sweeps festival circuit with debut feature', 'Streaming platform reports record viewership for documentary series'],
+    Environment:   ['Solar panel efficiency record broken again at 40%', 'Reforestation program shows measurable carbon capture results'],
+    'Local news':  ['City council approves $12M green park expansion downtown', 'New transit line cuts east-side commute by 25%'],
+    Business:      ['Remote work policies stabilize across major industries', 'Startup funding rebounds strongly in Q1'],
+    Gaming:        ['Indie studio builds entire game from community feedback', 'New accessibility features reshape who gets to play'],
+    Food:          ['Community urban farm model spreads to 40 US cities', 'Plant-based seafood hits cost parity with conventional options'],
+    Travel:        ['National parks report record volunteerism for trail maintenance', 'Budget airline expands routes to underserved regional airports']
+  };
+
+  function buildOnboardSummary() {
+    document.getElementById('ob-summary').innerHTML =
+      '<div class="si"><div class="sdot"></div><div><div class="slbl">Topics</div><div class="sval">' + (prefs.topics.join(', ') || 'None selected') + '</div></div></div>' +
+      '<div class="si"><div class="sdot"></div><div><div class="slbl">Feed vibe</div><div class="sval">' + (prefs.vibe || 'None selected') + '</div></div></div>' +
+      '<div class="si"><div class="sdot"></div><div><div class="slbl">Reading depth</div><div class="sval">' + (prefs.depth || 'None selected') + '</div></div></div>';
+
+    var used = prefs.topics.slice(0, 3);
+    if (!used.length) used = ['Tech'];
+    document.getElementById('ob-preview').innerHTML = used.map(function(t) {
+      var arr = SAMPLE_STORIES[t] || SAMPLE_STORIES['Tech'];
+      return '<div class="ma"><div class="mm"><span class="msrc">AI curated</span><div class="mdot2"></div><span class="mtp">' + t + '</span></div><div class="mh">' + arr[0] + '</div></div>';
+    }).join('');
+  }
+
+  /* ────────────────────────────────────────────
+     LAUNCH FEED
+  ──────────────────────────────────────────── */
+  function launchFeed() {
+    var now = new Date();
+    document.getElementById('feed-date').textContent = now.toLocaleDateString('en-US', { weekday:'short', month:'short', day:'numeric' });
+    buildFeedTabs();
+    buildFeedSidebar();
+    go('sc-feed');
+  }
+
+  function buildFeedTabs() {
+    var html = '<div class="tab active" onclick="setActiveTab(this)">For you</div>';
+    prefs.topics.forEach(function(t) {
+      html += '<div class="tab" onclick="setActiveTab(this)">' + t + '</div>';
+    });
+    document.getElementById('feed-tabs').innerHTML = html;
+  }
+
+  function setActiveTab(el) {
+    document.querySelectorAll('#feed-tabs .tab').forEach(function(t) { t.classList.remove('active'); });
+    el.classList.add('active');
+  }
+
+  function buildFeedSidebar() {
+    // Topics with toggles
+    var tl = document.getElementById('feed-topics');
+    tl.innerHTML = prefs.topics.map(function(t) {
+      return '<div class="trow" onclick="this.querySelector(\'.tgl\').classList.toggle(\'off\')">' +
+             '<span class="trn">' + t + '</span>' +
+             '<div class="tgl"></div>' +
+             '</div>';
+    }).join('');
+
+    // Vibe options
+    var vl = document.getElementById('feed-vibes');
+    vl.innerHTML = ALL_VIBES.map(function(v) {
+      return '<div class="vo' + (v === prefs.vibe ? ' sel' : '') + '" data-v="' + v + '" onclick="selectVibe(this, \'' + v.replace(/'/g, "\\'") + '\')">' + v + '</div>';
+    }).join('');
+  }
+
+  function selectVibe(el, v) {
+    document.querySelectorAll('#feed-vibes .vo').forEach(function(x) { x.classList.remove('sel'); });
+    el.classList.add('sel');
+    prefs.vibe = v;
+  }
+
+  /* ────────────────────────────────────────────
+     AI FEED GENERATION
+     NOTE: Replace "YOUR_API_KEY_HERE" with your
+     actual Anthropic API key when running locally.
+     Never expose API keys in production — use a
+     backend server to proxy the request.
+  ──────────────────────────────────────────── */
+  function getActiveTopics() {
+    var active = [];
+    document.querySelectorAll('#feed-topics .trow').forEach(function(row) {
+      if (!row.querySelector('.tgl').classList.contains('off')) {
+        active.push(row.querySelector('.trn').textContent);
+      }
+    });
+    return active.length ? active : prefs.topics;
+  }
+
+  function showSkeleton() {
+    var h = '';
+    for (var i = 0; i < 4; i++) {
+      h += '<div style="padding:14px 0;border-bottom:0.5px solid rgba(255,255,255,0.05)">' +
+           '<div class="skel" style="height:9px;width:70px;margin-bottom:9px;"></div>' +
+           '<div class="skel" style="height:16px;width:' + (55 + i * 9) + '%;margin-bottom:6px;"></div>' +
+           '<div class="skel" style="height:11px;width:88%;margin-bottom:4px;"></div>' +
+           '<div class="skel" style="height:11px;width:70%;"></div>' +
+           '</div>';
+    }
+    document.getElementById('feed-content').innerHTML = h;
+  }
+
+  function generateFeed() {
+    if (prefs.loading) return;
+    var on = getActiveTopics();
+    if (!on.length) {
+      document.getElementById('feed-content').innerHTML = '<div class="es"><div class="es-t">No topics on</div><div class="es-s">Toggle at least one topic in the sidebar.</div></div>';
+      return;
+    }
+
+    prefs.loading = true;
+    document.getElementById('feed-status').textContent = 'AI is writing your feed...';
+    document.getElementById('rfbtn').disabled = true;
+    document.getElementById('gbtn').disabled  = true;
+    showSkeleton();
+
+    var curVibe = prefs.vibe || 'Balanced';
+    var prompt  = 'You are the AI engine for onlynews, a personalized news app. Generate exactly 4 news stories for topics: ' + on.join(', ') + '. Feed vibe: ' + curVibe + '. Rules: "Good news only" = uplifting, positive stories only. "Balanced" = mix of tones. "Just the facts" = dry, data-driven, no opinion. "All news" = any significant stories.\n\nRespond ONLY with a raw JSON array of exactly 4 objects. Each object must have these keys:\n- topic (string)\n- headline (string, compelling, max 12 words)\n- summary (string, exactly 2 sentences)\n- timeAgo (string, e.g. "2h ago")\n- vibe (string, either "positive" or "neutral")\n\nNo markdown fences, no backticks, no explanation. Just the raw JSON array.';
+
+    fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+      var txt    = data.content.map(function(b) { return b.text || ''; }).join('');
+      var clean  = txt.replace(/```json|```/g, '').trim();
+      var stories = JSON.parse(clean);
+      renderFeed(stories);
+      document.getElementById('feed-status').textContent = 'AI curated • just now';
+      document.getElementById('rfbtn').textContent = 'Refresh';
+    })
+    .catch(function(err) {
+      console.error(err);
+      document.getElementById('feed-content').innerHTML = '<div class="es"><div class="es-t">Couldn\'t reach AI</div><div class="es-s">Check your connection and try again.</div></div>';
+      document.getElementById('feed-status').textContent = 'AI ready';
+    })
+    .finally(function() {
+      prefs.loading = false;
+      document.getElementById('rfbtn').disabled = false;
+      document.getElementById('gbtn').disabled  = false;
+    });
+  }
+
+  function renderFeed(stories) {
+    var h = '';
+    stories.forEach(function(s, i) {
+      var lead   = i === 0;
+      var vibeCls = s.vibe === 'positive' ? 'vpos' : 'vneu';
+      var vibeLbl = s.vibe === 'positive' ? 'positive' : 'neutral';
+      h += '<div class="ac">' +
+           '<div class="acm">' +
+             '<span class="atp">' + s.topic + '</span>' +
+             '<div class="adot"></div>' +
+             '<span class="atm">' + s.timeAgo + '</span>' +
+             '<span class="avibe ' + vibeCls + '">' + vibeLbl + '</span>' +
+           '</div>' +
+           '<div class="ahl' + (lead ? ' lead' : '') + '">' + s.headline + '</div>' +
+           '<div class="asm' + (lead ? '' : ' hi') + '" id="as' + i + '">' + s.summary + '</div>' +
+           '<button class="aexp" id="ae' + i + '" onclick="toggleSummary(' + i + ')">' + (lead ? 'Read less' : 'Read more') + '</button>' +
+           '</div>';
+    });
+    document.getElementById('feed-content').innerHTML = h;
+  }
+
+  function toggleSummary(i) {
+    var s = document.getElementById('as' + i);
+    var b = document.getElementById('ae' + i);
+    s.classList.toggle('hi');
+    b.textContent = s.classList.contains('hi') ? 'Read more' : 'Read less';
+  }
+
+  /* ────────────────────────────────────────────
+     SETTINGS
+  ──────────────────────────────────────────── */
+  function openSettings() {
+    buildSettingsPage();
+    go('sc-settings');
+  }
+
+  document.getElementById('settings-ico').addEventListener('click', openSettings);
+  document.getElementById('feed-avatar').addEventListener('click', openSettings);
+
+  function buildSettingsPage() {
+    // Topics
+    var st = document.getElementById('sett-topics');
+    st.innerHTML = ALL_TOPICS.map(function(t) {
+      return '<div class="sett-pill' + (prefs.topics.indexOf(t) > -1 ? ' sel' : '') + '" data-v="' + t + '">' + t + '</div>';
+    }).join('');
+    st.querySelectorAll('.sett-pill').forEach(function(c) {
+      c.addEventListener('click', function() {
+        this.classList.toggle('sel');
+        var v = this.dataset.v, i = prefs.topics.indexOf(v);
+        if (i > -1) prefs.topics.splice(i, 1); else prefs.topics.push(v);
+      });
+    });
+
+    // Vibe
+    var sv = document.getElementById('sett-vibes');
+    sv.innerHTML = ALL_VIBES.map(function(v) {
+      return '<div class="sett-pill' + (v === prefs.vibe ? ' sel' : '') + '" data-v="' + v + '">' + v + '</div>';
+    }).join('');
+    sv.querySelectorAll('.sett-pill').forEach(function(el) {
+      el.addEventListener('click', function() {
+        sv.querySelectorAll('.sett-pill').forEach(function(x) { x.classList.remove('sel'); });
+        this.classList.add('sel');
+        prefs.vibe = this.dataset.v;
+      });
+    });
+
+    // Depth
+    var sd = document.getElementById('sett-depth');
+    sd.innerHTML = ALL_DEPTHS.map(function(d) {
+      return '<div class="sett-pill' + (d === prefs.depth ? ' sel' : '') + '" data-v="' + d + '">' + d + '</div>';
+    }).join('');
+    sd.querySelectorAll('.sett-pill').forEach(function(el) {
+      el.addEventListener('click', function() {
+        sd.querySelectorAll('.sett-pill').forEach(function(x) { x.classList.remove('sel'); });
+        this.classList.add('sel');
+        prefs.depth = this.dataset.v;
+      });
+    });
+  }
+
+  function saveSettings() {
+    buildFeedTabs();
+    buildFeedSidebar();
+    go('sc-feed');
+  }
+
+  function resetApp() {
+    if (!confirm('This will clear your feed preferences and restart onboarding. Continue?')) return;
+    prefs.topics = [];
+    prefs.vibe   = '';
+    prefs.depth  = '';
+    // Clear onboarding chip selections
+    document.querySelectorAll('#ob-topics .chip').forEach(function(c) { c.classList.remove('sel'); });
+    document.querySelectorAll('#ob-vibes .vc').forEach(function(c) { c.classList.remove('sel'); });
+    document.querySelectorAll('#ob-depths .dopt').forEach(function(c) { c.classList.remove('sel'); });
+    document.getElementById('ob-n2').disabled = true;
+    document.getElementById('ob-n3').disabled = true;
+    document.getElementById('feed-content').innerHTML = '<div class="es"><div class="es-t">Your personalized feed</div><div class="es-s">Hit "Generate feed" to load AI-curated stories.</div></div>';
+    go('sc-onboard-1');
+  }
+</script>
+</body>
+</html>
